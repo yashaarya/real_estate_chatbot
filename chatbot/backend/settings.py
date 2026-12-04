@@ -1,9 +1,14 @@
 import os
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+from dotenv import load_dotenv
 
-SECRET_KEY = 'replace-me-with-a-secure-key-for-production'
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(Path(__file__).resolve().parent / '.env')
+
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '')
+if not SECRET_KEY:
+    raise RuntimeError('DJANGO_SECRET_KEY must be configured in the backend environment.')
 
 DEBUG = True
 
@@ -67,5 +72,18 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 
-# Allow all origins for development — restrict in production.
-CORS_ALLOW_ALL_ORIGINS = True
+GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
+GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-3.8-flash')
+GEMINI_FALLBACK_MODEL = os.environ.get(
+    'GEMINI_FALLBACK_MODEL',
+    'gemini-3-flash-preview',
+)
+
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get(
+        'CORS_ALLOWED_ORIGINS',
+        'http://localhost:8080,http://127.0.0.1:8080',
+    ).split(',')
+    if origin.strip()
+]

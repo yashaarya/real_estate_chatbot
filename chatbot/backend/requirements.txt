@@ -4,3 +4,5 @@ numpy
 pandas
 scikit-learn
 django-cors-headers
+google-genai>=1.0,<2.0
+python-dotenv>=1.0,<2.0

@@ -7,6 +7,7 @@ import { AnalysisChart } from "@/components/AnalysisChart";
 import { DataTable } from "@/components/DataTable";
 import { toast } from "sonner";
 import { processQuery, QueryResult } from "@/utils/queryProcessor";
+import { sendChatMessage } from "@/lib/chatApi";
 import { RealEstateData, realEstateDataset } from "@/data/realEstateData";
 import {
   MoonStar,
@@ -89,7 +90,7 @@ const Index = () => {
 
   /* ---------------- QUERY HANDLING ---------------- */
 
-  const runQuery = (query: string) => {
+  const runQuery = async (query: string) => {
     const userMessage = query.trim();
 
     if (!userMessage || isProcessing) return;
@@ -103,28 +104,41 @@ const Index = () => {
         isUser: true,
       },
     ]);
-
     setIsProcessing(true);
 
-    setTimeout(() => {
+    try {
       const result = processQuery(userMessage, currentDataset);
+      if (result.chartData.length > 0) {
+        setCurrentAnalysis(result);
+      }
 
-      setCurrentAnalysis(result);
+      const { reply } = await sendChatMessage({
+        message: userMessage,
+        dataset: currentDataset,
+        history: messages.slice(-12),
+      });
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          text: result.summary,
-          isUser: false,
-        },
-      ]);
-
-      setIsProcessing(false);
+      setMessages((prev) => [...prev, { text: reply, isUser: false }]);
 
       if (result.chartData.length > 0) {
         toast.success("Charts generated successfully.");
       }
-    }, 800);
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error
+          ? error.message
+          : "An unexpected error occurred while generating a response.";
+      setMessages((prev) => [
+        ...prev,
+        {
+          text: `I couldn't complete that request. ${errorMessage}`,
+          isUser: false,
+        },
+      ]);
+      toast.error(errorMessage);
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -309,7 +323,7 @@ const Index = () => {
                     </div>
 
                     <div className="bg-muted/50 border border-border rounded-2xl px-4 py-2 text-xs text-muted-foreground dark:border-white/10">
-                      Generating charts...
+                      Analyzing your property data...
                     </div>
 
                   </div>
