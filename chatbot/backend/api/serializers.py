@@ -22,7 +22,7 @@ class PropertyRecordSerializer(serializers.Serializer):
 
 
 class ChatHistoryMessageSerializer(serializers.Serializer):
-    text = serializers.CharField(max_length=2000, trim_whitespace=True)
+    text = serializers.CharField(max_length=10000, trim_whitespace=True)
     isUser = serializers.BooleanField()
 
 

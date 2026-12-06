@@ -52,7 +52,7 @@ def _generate_gemini_reply(prompt):
             contents=prompt,
             config=types.GenerateContentConfig(
                 system_instruction=SYSTEM_INSTRUCTION,
-                max_output_tokens=800,
+                max_output_tokens=4096,
             ),
         )
         if not response.text or not response.text.strip():
@@ -62,17 +62,19 @@ def _generate_gemini_reply(prompt):
     try:
         try:
             return generate(settings.GEMINI_MODEL)
-        except errors.ServerError as error:
+        except (errors.ServerError, errors.ClientError) as error:
             fallback_model = settings.GEMINI_FALLBACK_MODEL
+            # retry on: model not found (404), rate limit (429), overloaded (503)
             if (
-                error.code != 503
+                error.code not in (404, 429, 503)
                 or not fallback_model
                 or fallback_model == settings.GEMINI_MODEL
             ):
                 raise
             logger.warning(
-                "Gemini model %s is unavailable; trying fallback model %s.",
+                "Gemini model %s failed (%s); trying fallback model %s.",
                 settings.GEMINI_MODEL,
+                error.code,
                 fallback_model,
             )
             return generate(fallback_model)
@@ -131,12 +133,12 @@ def chat(request):
 
     try:
         bot_response = _generate_gemini_reply(prompt)
-    except Exception:
+    except Exception as exc:
         logger.exception("Gemini chat request failed.")
-        return Response(
-            {"error": "The AI service could not complete the request. Please try again."},
-            status=502,
-        )
+        message = "The AI service could not complete the request. Please try again."
+        if settings.DEBUG:
+            message = f"{message} [{type(exc).__name__}: {exc}]"
+        return Response({"error": message}, status=502)
 
     QueryHistory.objects.create(question=data["message"], response=bot_response)
 
